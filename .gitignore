@@ -23,6 +23,7 @@ simrun/
 atoms-kit/
 meso-kit/
 simfilm/
+host-banner/
 
 # --- Not-yet-versioned projects and leftovers (decide per project, not here) ---
 lecture-recorder/
