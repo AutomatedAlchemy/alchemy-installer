@@ -155,10 +155,11 @@ def _kit_has_trust_rules():
 
 
 def _holds_a_tool(directory):
-    """Whether the kit's walker would find a tool under `directory`. Runs nothing."""
+    """Whether the kit's walker would find a tool under `directory`. Runs nothing.
+    A kit without that walker offers no local directory at all."""
     from cli_tools_kit import discovery
     walk = getattr(discovery, "_walk_tools_discoverer", None)
-    return True if walk is None else bool(walk(directory))
+    return walk is not None and bool(walk(directory))
 
 
 def _expand_with_local(sources, *, root=None, **kwargs):

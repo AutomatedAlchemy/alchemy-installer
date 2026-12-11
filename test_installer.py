@@ -130,6 +130,12 @@ def test_a_directory_without_a_tool_is_not_offered(run):
     assert list(run.go()["repos"].available) == ["dropped"]
 
 
+def test_a_kit_without_the_walker_offers_no_local_directory(run, monkeypatch):
+    _tool(run.root, "dropped", run.marks)
+    monkeypatch.delattr(discovery, "_walk_tools_discoverer")
+    assert list(run.go()["repos"].available) == []
+
+
 def test_with_nothing_trusted_the_whole_root_is_not_scanned(run, monkeypatch):
     """The engine falls back to scanning the root when it has no roots; it must not."""
     _tool(run.root, "dropped", run.marks)
