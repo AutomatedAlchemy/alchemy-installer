@@ -4,6 +4,7 @@
 # skipped and the harmless marker command (a `touch` of a temp file) must not run.
 # PULL_ALL=<path> tests another copy of the script (e.g. an older version).
 set -u
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS= SSH_ASKPASS_REQUIRE=never GCM_INTERACTIVE=never
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="${PULL_ALL:-$HERE/pull-all.sh}"
 
@@ -89,6 +90,16 @@ new_repo scpurl "git@pull-all-test.invalid:x.git"
 new_repo extur "ext::touch $MARKER"
 new_repo noorigin "$BAD"; g -C "$TREE/noorigin" remote remove origin
 
+# The tree itself is a repo one commit behind origin, and a child holds a gutted
+# .git (only a benign config, no HEAD). git must not fall back to the tree's repo
+# and pull it.
+g clone -q "$T/origin.git" "$T/treeclone" 2>/dev/null
+mv "$T/treeclone/.git" "$TREE/.git"
+g -C "$TREE" reset -q --soft HEAD~1; g -C "$TREE" reset -q
+g -C "$TREE" remote set-url origin "file://$T/origin.git"
+mkdir -p "$TREE/gutted/.git"
+printf '[remote "origin"]\n\turl = file://%s/origin.git\n' "$T" > "$TREE/gutted/.git/config"
+
 out="$(cd "$TREE" && GIT_CONFIG_GLOBAL="$GLOBALCFG" PULL_ALL_TEST_ALLOW_FILE=1 bash ./pull-all.sh 2>&1)"
 echo "$out" > "$T/out.txt"
 
@@ -115,6 +126,9 @@ for r in gchook pager corepager worktree httpproxy sshallow promisor localinstea
     if grep -qF -- "- $r (local config key" <<< "$out"; then ok_ "$r: refused by the allow list"
     else bad_ "$r: wrong reason"; fail=1; fi
 done
+if grep -qF -- "- gutted (" <<< "$out"; then ok_ "skipped: gutted .git"; else bad_ "not skipped: gutted .git"; fail=1; fi
+if [ "$(git -C "$TREE" rev-parse HEAD)" = "$(git -C "$T/seed" rev-parse HEAD~1)" ]; then ok_ "the tree's own repo was not pulled"
+else bad_ "the tree's own repo was pulled through the gutted child"; fail=1; fi
 if [ -n "$(ls -A "$WTDIR")" ]; then bad_ "core.worktree repo wrote outside itself"; fail=1
 else ok_ "nothing written outside the repo"; fi
 

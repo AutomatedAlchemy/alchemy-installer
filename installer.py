@@ -128,8 +128,9 @@ def _run(tool, flag, provision=False, skip_deps=False):
 # that listing fails. A repo that has no remote yet, or no `cli-tool-kit` topic,
 # would never show up. So every directory under the root is offered as well; the
 # walker drops the ones that hold no tool. Names that start with "_" or "." are
-# skipped (`_archived` holds retired tools), and so is a symlink to a directory
-# that is already offered (`lernclaude` -> `studyclaude`). `cli-tools-kit` is the
+# skipped (`_archived` holds retired tools), and so is every symlink (`lernclaude`
+# -> `studyclaude`, or one that points out of the root). A name that differs
+# from a listed repo's only by case is not offered either. `cli-tools-kit` is the
 # library itself and carries a demo tool, so it is skipped too.
 #
 # The root is a synced folder, so a directory in it is not trusted just because
@@ -168,6 +169,7 @@ def _expand_with_local(sources, *, root=None, **kwargs):
         return expanded
     base = os.path.realpath(os.path.expanduser(str(root)))
     known = {s.name for s in expanded}
+    known_folded = {n.casefold() for n in known}
     seen = {os.path.realpath(s.path) for s in expanded if getattr(s, "path", None)}
     seen |= {os.path.realpath(os.path.join(base, n)) for n in known}
     try:
@@ -176,10 +178,13 @@ def _expand_with_local(sources, *, root=None, **kwargs):
         return expanded
     for name in names:
         full = os.path.join(base, name)
-        if name[0] in "_." or name in known or name in _NOT_TOOLS or not os.path.isdir(full):
+        if (name[0] in "_." or name.casefold() in known_folded or name in _NOT_TOOLS
+                or not os.path.isdir(full)):
             continue
+        # A symlink is never offered: it can point out of the root (`x -> /`), and
+        # the walker would then walk what it points at.
         real = os.path.realpath(full)
-        if real in seen:
+        if os.path.islink(full) or os.path.dirname(real) != base or real in seen:
             continue
         seen.add(real)
         if not _holds_a_tool(real):

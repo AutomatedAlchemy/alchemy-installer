@@ -11,6 +11,10 @@ import sys
 
 import pytest
 
+# No test may open a password dialog: every git or ssh it spawns inherits this.
+os.environ.update(GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="", SSH_ASKPASS="",
+                  SSH_ASKPASS_REQUIRE="never", GCM_INTERACTIVE="never")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ks = pytest.importorskip("cli_tools_kit.sources")
@@ -144,3 +148,21 @@ def test_with_nothing_trusted_the_whole_root_is_not_scanned(run, monkeypatch):
     monkeypatch.setattr(state, "DISCOVERY_ROOTS_GIVEN", True)
     discovery.discover_tools()
     assert not (run.marks / "advertised-dropped").exists()
+
+
+def test_a_local_directory_that_differs_from_a_listed_repo_only_by_case_is_not_offered(run):
+    _tool(run.root, "simfilm", run.marks)
+    listed = ks.Source(name="SimFilm", url="https://github.com/acme/SimFilm.git", listed=True)
+    expanded = installer._expand_with_local([listed], root=run.root, cache_dir=run.home)
+    assert [s.name for s in expanded] == ["SimFilm"]
+
+
+def test_a_symlink_out_of_the_root_is_not_walked(run, monkeypatch):
+    outside = run.root.parent / "outside"
+    _tool(outside, "inner", run.marks)
+    (run.root / "linked").symlink_to(outside, target_is_directory=True)
+    (run.root / "rootlink").symlink_to("/", target_is_directory=True)
+    walked = []
+    monkeypatch.setattr(installer, "_holds_a_tool", lambda d: walked.append(d) or False)
+    assert installer._expand_with_local([], root=run.root, cache_dir=run.home) == []
+    assert walked == []

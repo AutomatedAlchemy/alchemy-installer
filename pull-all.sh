@@ -27,7 +27,9 @@
 # The pull then runs with --no-pager and with transports, ssh command,
 # fsmonitor, hooks, auto-gc and auto-maintenance pinned on
 # the command line (see GIT_PIN_FLAGS), without submodule recursion. Only https
-# is allowed as a transport (file:// only with the test hook below).
+# is allowed as a transport (file:// only with the test hook below). Every git
+# call on a repo names its own `--git-dir` and `--work-tree` (see rgit), so a
+# `.git` that is not a repository is skipped instead of sending git to a parent.
 #
 # The guarantee covers the repo-local config and hooks of a repo that arrived
 # through Syncthing. Because it is an allow list, a key git adds later is
@@ -53,7 +55,16 @@ GIT_PIN_FLAGS=(
     -c core.hooksPath=/dev/null
     -c gc.auto=0
     -c maintenance.auto=false
+    -c safe.bareRepository=explicit
 )
+
+# git on one child: bound to its own .git, so git cannot pick another repository
+# (a parent repo when .git is not a repo, a bare repo in the child's top directory).
+rgit() {
+    local top="$PWD/$1"
+    shift
+    git "${GIT_PIN_FLAGS[@]}" -C "$top" --git-dir="$top/.git" --work-tree="$top" "$@"
+}
 
 # Test hook, off by default: lets test-pull-all.sh pull from a local bare repo.
 ALLOW_FILE="${PULL_ALL_TEST_ALLOW_FILE:-0}"
@@ -73,7 +84,7 @@ is_safe_git_remote() {
 repo_refusal() {
     local repo="$1" names name lname rest var rec val urls url eff
 
-    if ! names="$(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --list --name-only 2>/dev/null)"; then
+    if ! names="$(rgit "$repo" config --local --list --name-only 2>/dev/null)"; then
         echo "cannot read local config"
         return 1
     fi
@@ -103,7 +114,7 @@ repo_refusal() {
                         echo "local config core.bare is not false"
                         return 1
                     fi
-                done < <(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --type=bool --get-all core.bare 2>/dev/null || echo bad)
+                done < <(rgit "$repo" config --local --type=bool --get-all core.bare 2>/dev/null || echo bad)
                 ;;
             extensions.objectformat)
                 while IFS= read -r val; do
@@ -111,7 +122,7 @@ repo_refusal() {
                         sha1|sha256) ;;
                         *) echo "local config extensions.objectformat '$val' is not sha1 or sha256"; return 1 ;;
                     esac
-                done < <(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --get-all extensions.objectformat 2>/dev/null || echo bad)
+                done < <(rgit "$repo" config --local --get-all extensions.objectformat 2>/dev/null || echo bad)
                 ;;
             *)
                 echo "local config key '$name' is not on the allow list"
@@ -126,9 +137,9 @@ repo_refusal() {
             echo "branch remote '${rec%%$'\n'*}' is not origin"
             return 1
         fi
-    done < <(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local -z --get-regexp '^branch\..*\.remote$' 2>/dev/null)
+    done < <(rgit "$repo" config --local -z --get-regexp '^branch\..*\.remote$' 2>/dev/null)
 
-    urls="$(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --get-all remote.origin.url 2>/dev/null || true)"
+    urls="$(rgit "$repo" config --get-all remote.origin.url 2>/dev/null || true)"
     if [ -z "$urls" ]; then
         echo "no origin"
         return 1
@@ -140,7 +151,7 @@ repo_refusal() {
         fi
     done <<< "$urls"
 
-    eff="$(git "${GIT_PIN_FLAGS[@]}" -C "$repo" ls-remote --get-url origin 2>/dev/null || true)"
+    eff="$(rgit "$repo" ls-remote --get-url origin 2>/dev/null || true)"
     if ! is_safe_git_remote "$eff"; then
         echo "unsafe effective remote: $eff"
         return 1
@@ -166,14 +177,14 @@ for d in */; do
         continue
     fi
 
-    branch="$(git "${GIT_PIN_FLAGS[@]}" -C "$repo" symbolic-ref --short HEAD 2>/dev/null || echo DETACHED)"
+    branch="$(rgit "$repo" symbolic-ref --short HEAD 2>/dev/null || echo DETACHED)"
     if [ "$branch" = "DETACHED" ]; then
         skipped+=("$repo (detached HEAD)")
         echo "  detached HEAD, skipping"
         continue
     fi
 
-    if git "${GIT_PIN_FLAGS[@]}" -C "$repo" pull --ff-only --autostash --no-recurse-submodules; then
+    if rgit "$repo" pull --ff-only --autostash --no-recurse-submodules; then
         ok+=("$repo")
     else
         failed+=("$repo")
