@@ -18,7 +18,9 @@
 #        extensions.objectformat (value must be sha1 or sha256),
 #        remote.origin.url, remote.origin.fetch,
 #        branch.<name>.remote (value must be origin), branch.<name>.merge,
-#        user.name, user.email.
+#        user.name, user.email,
+#        releasecheck.config and branch.<name>.vscode-merge-base (read only
+#        by the release_check hook and by VS Code; git ignores both).
 #      Any other key skips the repo, including include.*, url.*.insteadOf,
 #      filter.*, credential.*, gc.*, pager.*, http.*, protocol.*, core.worktree,
 #      core.sshCommand, core.hooksPath and remote.*.promisor.
@@ -89,6 +91,8 @@ repo_refusal() {
         fi
         case "$lname" in
             remote.origin.url|remote.origin.fetch|branch.*.remote|branch.*.merge)
+                ;;
+            releasecheck.config|branch.*.vscode-merge-base)
                 ;;
             core.repositoryformatversion|core.filemode|core.logallrefupdates|\
             core.ignorecase|core.precomposeunicode|core.symlinks|user.name|user.email)

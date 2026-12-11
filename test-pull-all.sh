@@ -36,6 +36,9 @@ SSHBAD="ssh://pull-all-test.invalid/x.git"
 SSHCMD="touch $MARKER; false"
 
 new_repo good "file://$T/origin.git"
+# Keys that git ignores and other tools set: the repo must still be pulled.
+g -C "$TREE/good" config releasecheck.config /nonexistent/release.toml
+g -C "$TREE/good" config branch.main.vscode-merge-base origin/main
 
 # Only allowed keys in these two, so the URL checks are what refuse them.
 new_repo two-urls "$BAD"
