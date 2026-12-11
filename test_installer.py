@@ -119,3 +119,22 @@ def test_picking_a_local_row_installs_it_through_the_wrappers_install_tool(run):
         IDENTITY.config_path, "installed-repos.json")).read())["repos"]
     seen = run.go()                                          # the next start probes it
     assert seen["discovery_roots"] == [str(run.root / "dropped")]
+
+
+def test_a_directory_without_a_tool_is_not_offered(run):
+    (run.root / "assets").mkdir()
+    (run.root / "assets" / "logo.png").write_bytes(b"x")
+    (run.root / "kit-build").mkdir()
+    (run.root / "kit-build" / "notes.md").write_text("x")
+    _tool(run.root, "dropped", run.marks)
+    assert list(run.go()["repos"].available) == ["dropped"]
+
+
+def test_with_nothing_trusted_the_whole_root_is_not_scanned(run, monkeypatch):
+    """The engine falls back to scanning the root when it has no roots; it must not."""
+    _tool(run.root, "dropped", run.marks)
+    run.go()
+    monkeypatch.setattr(state, "ROOT_DIR", str(run.root))
+    monkeypatch.setattr(state, "DISCOVERY_ROOTS_GIVEN", True)
+    discovery.discover_tools()
+    assert not (run.marks / "advertised-dropped").exists()

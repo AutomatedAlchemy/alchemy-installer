@@ -137,7 +137,10 @@ def _run(tool, flag, provision=False, skip_deps=False):
 # runs its `--advertise` only when the user has installed from it already (an
 # installed shortcut or alias, or an earlier pick), and shows it as an
 # "available" row otherwise. Picking that row is the consent; nothing is cloned.
-# A kit without that rule (no `config_refusal`) would run every directory, so
+# A directory is offered only when the kit's own walker finds a tool in it,
+# which looks at file names and runs nothing, so `assets` or a build folder
+# does not turn into a row.
+# A kit without those rules (no `config_refusal`) would run every directory, so
 # the directories are not offered at all then.
 
 _NOT_TOOLS = {"cli-tools-kit"}
@@ -145,9 +148,22 @@ _NOT_TOOLS = {"cli-tools-kit"}
 _expand_org_sources = ks.expand_org_sources
 
 
+def _kit_has_trust_rules():
+    """The kit splits untrusted directories off and scans nothing when no root is left."""
+    from cli_tools_kit import state as kit_state
+    return hasattr(ks, "config_refusal") and hasattr(kit_state, "DISCOVERY_ROOTS_GIVEN")
+
+
+def _holds_a_tool(directory):
+    """Whether the kit's walker would find a tool under `directory`. Runs nothing."""
+    from cli_tools_kit import discovery
+    walk = getattr(discovery, "_walk_tools_discoverer", None)
+    return True if walk is None else bool(walk(directory))
+
+
 def _expand_with_local(sources, *, root=None, **kwargs):
     expanded = _expand_org_sources(sources, root=root, **kwargs)
-    if root is None or not hasattr(ks, "config_refusal"):
+    if root is None or not _kit_has_trust_rules():
         return expanded
     base = os.path.realpath(os.path.expanduser(str(root)))
     known = {s.name for s in expanded}
@@ -165,6 +181,8 @@ def _expand_with_local(sources, *, root=None, **kwargs):
         if real in seen:
             continue
         seen.add(real)
+        if not _holds_a_tool(real):
+            continue
         expanded.append(ks.Source(name=name, path=real, listed=True,
                                   description="a checkout under the root"))
     return expanded
