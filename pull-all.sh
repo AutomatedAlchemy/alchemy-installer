@@ -23,7 +23,7 @@
 #      filter.*, credential.*, gc.*, pager.*, http.*, protocol.*, core.worktree,
 #      core.sshCommand, core.hooksPath and remote.*.promisor.
 # The pull then runs with --no-pager and with transports, ssh command,
-# credential helper, fsmonitor, hooks, auto-gc and auto-maintenance pinned on
+# fsmonitor, hooks, auto-gc and auto-maintenance pinned on
 # the command line (see GIT_PIN_FLAGS), without submodule recursion. Only https
 # is allowed as a transport (file:// only with the test hook below).
 #
@@ -40,7 +40,6 @@ cd "$SCRIPT_DIR"
 GIT_PIN_FLAGS=(
     --no-pager
     -c core.sshCommand=ssh
-    -c credential.helper=
     -c protocol.allow=never
     -c protocol.https.allow=always
     -c protocol.http.allow=never

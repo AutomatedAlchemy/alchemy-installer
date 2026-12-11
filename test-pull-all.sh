@@ -66,8 +66,9 @@ new_repo vcs "$BAD";         g -C "$TREE/vcs" config remote.origin.vcs "x"
 new_repo askpass "$BAD";     g -C "$TREE/askpass" config core.askPass "touch $MARKER"
 new_repo wtconfig "$BAD";    g -C "$TREE/wtconfig" config extensions.worktreeConfig true
 new_repo otherremote "$BAD"
-g -C "$TREE/otherremote" remote add evil "$SSHBAD"
-g -C "$TREE/otherremote" config branch.main.remote evil
+g -C "$TREE/otherremote" config branch.main.remote "$SSHBAD"
+new_repo extraremote "$BAD"
+g -C "$TREE/extraremote" remote add evil "$SSHBAD"
 new_repo gchook "$BAD"
 g -C "$TREE/gchook" config gc.auto 1
 g -C "$TREE/gchook" config gc.cruftPacks true
@@ -89,12 +90,11 @@ out="$(cd "$TREE" && GIT_CONFIG_GLOBAL="$GLOBALCFG" PULL_ALL_TEST_ALLOW_FILE=1 b
 echo "$out" > "$T/out.txt"
 
 fail=0
-check() { if ! "$@"; then fail=1; fi; }
 ok_() { echo "ok   $*"; }
 bad_() { echo "FAIL $*"; }
 
 for r in localinsteadof gchook pager corepager worktree httpproxy sshallow promisor barecore \
-         pushinsteadof sshcommand gitproxy credhelper credurl gpgprog filterdrv \
+         extraremote pushinsteadof sshcommand gitproxy credhelper credurl gpgprog filterdrv \
          includepath includeif mergedrv vcs askpass wtconfig otherremote sshurl scpurl extur noorigin; do
     if grep -qF -- "- $r (" <<< "$out"; then ok_ "skipped: $r"; else bad_ "not skipped: $r"; fail=1; fi
 done
@@ -104,6 +104,10 @@ if grep -qF -- "- two-urls (unsafe remote: $SSHBAD)" <<< "$out"; then ok_ "two-u
 else bad_ "two-urls: wrong reason"; fail=1; fi
 if grep -qF -- "- insteadof (unsafe effective remote: $SSHBAD)" <<< "$out"; then ok_ "insteadof: unsafe effective remote"
 else bad_ "insteadof: wrong reason"; fail=1; fi
+if grep -qF -- "- otherremote (branch remote 'branch.main.remote' is not origin)" <<< "$out"; then ok_ "otherremote: refused by the branch remote check"
+else bad_ "otherremote: wrong reason"; fail=1; fi
+if grep -qF -- "- extraremote (local config key 'remote.evil.url'" <<< "$out"; then ok_ "extraremote: refused by the allow list"
+else bad_ "extraremote: wrong reason"; fail=1; fi
 for r in gchook pager corepager worktree httpproxy sshallow promisor localinsteadof; do
     if grep -qF -- "- $r (local config key" <<< "$out"; then ok_ "$r: refused by the allow list"
     else bad_ "$r: wrong reason"; fail=1; fi
