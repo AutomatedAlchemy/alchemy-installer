@@ -37,13 +37,18 @@ SSHCMD="touch $MARKER; false"
 
 new_repo good "file://$T/origin.git"
 
-new_repo two-urls "$SSHBAD"
-g -C "$TREE/two-urls" config --add remote.origin.url "$BAD"
-g -C "$TREE/two-urls" config core.sshCommand "$SSHCMD"
+# Only allowed keys in these two, so the URL checks are what refuse them.
+new_repo two-urls "$BAD"
+g -C "$TREE/two-urls" config --add remote.origin.url "$SSHBAD"
 
-new_repo insteadof "$BAD"
-g -C "$TREE/insteadof" config "url.$SSHBAD.insteadOf" "$BAD"
-g -C "$TREE/insteadof" config core.sshCommand "$SSHCMD"
+# The rewrite comes from the global config (GIT_CONFIG_GLOBAL during the run).
+INSTEAD=https://insteadof-test.invalid/x.git
+new_repo insteadof "$INSTEAD"
+GLOBALCFG="$T/global.cfg"
+g config --file "$GLOBALCFG" "url.$SSHBAD.insteadOf" "$INSTEAD"
+
+new_repo localinsteadof "$BAD"
+g -C "$TREE/localinsteadof" config "url.$SSHBAD.insteadOf" "$BAD"
 
 new_repo pushinsteadof "$BAD"
 g -C "$TREE/pushinsteadof" config "url.$SSHBAD.pushInsteadOf" "$BAD"
@@ -63,12 +68,24 @@ new_repo wtconfig "$BAD";    g -C "$TREE/wtconfig" config extensions.worktreeCon
 new_repo otherremote "$BAD"
 g -C "$TREE/otherremote" remote add evil "$SSHBAD"
 g -C "$TREE/otherremote" config branch.main.remote evil
+new_repo gchook "$BAD"
+g -C "$TREE/gchook" config gc.auto 1
+g -C "$TREE/gchook" config gc.cruftPacks true
+g -C "$TREE/gchook" config gc.recentObjectsHook "touch $MARKER"
+new_repo pager "$BAD";       g -C "$TREE/pager" config pager.pull "touch $MARKER"
+new_repo corepager "$BAD";   g -C "$TREE/corepager" config core.pager "touch $MARKER"
+WTDIR="$T/elsewhere"; mkdir -p "$WTDIR"
+new_repo worktree "$BAD";    g -C "$TREE/worktree" config core.worktree "$WTDIR"
+new_repo httpproxy "$BAD";   g -C "$TREE/httpproxy" config http.proxy "http://127.0.0.1:9"
+new_repo sshallow "$BAD";    g -C "$TREE/sshallow" config protocol.ssh.allow always
+new_repo promisor "$BAD";    g -C "$TREE/promisor" config remote.origin.promisor true
+new_repo barecore "$BAD";    g -C "$TREE/barecore" config core.bare true
 new_repo sshurl "$SSHBAD"
 new_repo scpurl "git@pull-all-test.invalid:x.git"
 new_repo extur "ext::touch $MARKER"
 new_repo noorigin "$BAD"; g -C "$TREE/noorigin" remote remove origin
 
-out="$(cd "$TREE" && PULL_ALL_TEST_ALLOW_FILE=1 bash ./pull-all.sh 2>&1)"
+out="$(cd "$TREE" && GIT_CONFIG_GLOBAL="$GLOBALCFG" PULL_ALL_TEST_ALLOW_FILE=1 bash ./pull-all.sh 2>&1)"
 echo "$out" > "$T/out.txt"
 
 fail=0
@@ -76,16 +93,29 @@ check() { if ! "$@"; then fail=1; fi; }
 ok_() { echo "ok   $*"; }
 bad_() { echo "FAIL $*"; }
 
-for r in two-urls insteadof pushinsteadof sshcommand gitproxy credhelper credurl gpgprog filterdrv \
+for r in localinsteadof gchook pager corepager worktree httpproxy sshallow promisor barecore \
+         pushinsteadof sshcommand gitproxy credhelper credurl gpgprog filterdrv \
          includepath includeif mergedrv vcs askpass wtconfig otherremote sshurl scpurl extur noorigin; do
     if grep -qF -- "- $r (" <<< "$out"; then ok_ "skipped: $r"; else bad_ "not skipped: $r"; fail=1; fi
 done
+
+# The URL checks must be what refused these two, not an unrelated config key.
+if grep -qF -- "- two-urls (unsafe remote: $SSHBAD)" <<< "$out"; then ok_ "two-urls: unsafe remote"
+else bad_ "two-urls: wrong reason"; fail=1; fi
+if grep -qF -- "- insteadof (unsafe effective remote: $SSHBAD)" <<< "$out"; then ok_ "insteadof: unsafe effective remote"
+else bad_ "insteadof: wrong reason"; fail=1; fi
+for r in gchook pager corepager worktree httpproxy sshallow promisor localinsteadof; do
+    if grep -qF -- "- $r (local config key" <<< "$out"; then ok_ "$r: refused by the allow list"
+    else bad_ "$r: wrong reason"; fail=1; fi
+done
+if [ -n "$(ls -A "$WTDIR")" ]; then bad_ "core.worktree repo wrote outside itself"; fail=1
+else ok_ "nothing written outside the repo"; fi
 
 if [ "$(git -C "$TREE/good" show -s --format=%s HEAD)" = two ]; then ok_ "allowed repo was pulled"
 else bad_ "allowed repo was not pulled"; fail=1; fi
 if grep -qF -- "- good (" <<< "$out"; then bad_ "allowed repo was skipped"; fail=1; fi
 
-for r in two-urls insteadof; do
+for r in two-urls insteadof gchook pager worktree; do
     if [ "$(git -C "$TREE/$r" show -s --format=%s HEAD)" = one ]; then :; else bad_ "$r advanced"; fail=1; fi
 done
 

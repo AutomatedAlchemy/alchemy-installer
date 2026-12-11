@@ -9,35 +9,49 @@
 #      `https://` URL. This rejects ext::, file://, ssh://, scp-style
 #      `git@host:path` and the like.
 #   2. its own .git/config (read with `config --local --list --name-only`, names
-#      only, values are never evaluated) has none of the keys that can run a
-#      command or redirect the fetch: include.*/includeIf.*, url.*.insteadOf,
-#      url.*.pushInsteadOf, filter.*, credential.*, gpg.*, merge.*.driver,
-#      core.sshCommand, core.gitProxy, core.askPass, core.alternateRefsCommand,
-#      remote.*.vcs/uploadpack/receivepack, extensions.worktreeConfig, or a
-#      branch.*.remote other than origin. A repo with one of them is skipped.
-# The pull then runs with transports, ssh command, credential helper, fsmonitor
-# and hooks pinned on the command line (see GIT_PIN_FLAGS), without submodule
-# recursion.
+#      only, values are never evaluated) has only keys from this allow list.
+#      Section and variable names are matched case-insensitively, the remote
+#      and branch names exactly:
+#        core.repositoryformatversion, core.filemode, core.logallrefupdates,
+#        core.ignorecase, core.precomposeunicode, core.symlinks,
+#        core.bare (value must be false),
+#        extensions.objectformat (value must be sha1 or sha256),
+#        remote.origin.url, remote.origin.fetch,
+#        branch.<name>.remote (value must be origin), branch.<name>.merge,
+#        user.name, user.email.
+#      Any other key skips the repo, including include.*, url.*.insteadOf,
+#      filter.*, credential.*, gc.*, pager.*, http.*, protocol.*, core.worktree,
+#      core.sshCommand, core.hooksPath and remote.*.promisor.
+# The pull then runs with --no-pager and with transports, ssh command,
+# credential helper, fsmonitor, hooks, auto-gc and auto-maintenance pinned on
+# the command line (see GIT_PIN_FLAGS), without submodule recursion. Only https
+# is allowed as a transport (file:// only with the test hook below).
 #
 # The guarantee covers the repo-local config and hooks of a repo that arrived
-# through Syncthing. It is a deny-list: a key git adds later that runs a command
-# is not covered. It assumes the caller's environment (GIT_* variables), the
-# user's global and system git config and the remote server are trusted.
-# Tests: test-pull-all.sh.
+# through Syncthing. Because it is an allow list, a key git adds later is
+# refused until it is added here. It assumes the caller's environment (GIT_*
+# variables), the user's global and system git config and the remote server are
+# trusted. Tests: test-pull-all.sh.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 GIT_PIN_FLAGS=(
+    --no-pager
     -c core.sshCommand=ssh
     -c credential.helper=
     -c protocol.allow=never
     -c protocol.https.allow=always
+    -c protocol.http.allow=never
+    -c protocol.ssh.allow=never
+    -c protocol.git.allow=never
     -c protocol.ext.allow=never
     -c protocol.file.allow=never
     -c core.fsmonitor=false
     -c core.hooksPath=/dev/null
+    -c gc.auto=0
+    -c maintenance.auto=false
 )
 
 # Test hook, off by default: lets test-pull-all.sh pull from a local bare repo.
@@ -56,7 +70,7 @@ is_safe_git_remote() {
 
 # Prints why a repo must not be pulled and returns 1, or prints nothing and returns 0.
 repo_refusal() {
-    local repo="$1" names name lname rec val urls url eff
+    local repo="$1" names name lname rest var rec val urls url eff
 
     if ! names="$(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --list --name-only 2>/dev/null)"; then
         echo "cannot read local config"
@@ -64,14 +78,40 @@ repo_refusal() {
     fi
 
     while IFS= read -r name; do
-        lname="${name,,}"
+        # Lower-case the section and the variable, keep the subsection exact.
+        if [[ "$name" == *.*.* ]]; then
+            rest="${name#*.}"
+            lname="${name%%.*}"
+            lname="${lname,,}.${rest%.*}.${rest##*.}"
+            var="${rest##*.}"
+            lname="${lname%.*}.${var,,}"
+        else
+            lname="${name,,}"
+        fi
         case "$lname" in
-            include.*|includeif.*|filter.*|credential.*|gpg.*|\
-            url.*.insteadof|url.*.pushinsteadof|merge.*.driver|\
-            core.sshcommand|core.gitproxy|core.askpass|core.alternaterefscommand|\
-            remote.*.vcs|remote.*.uploadpack|remote.*.receivepack|\
-            extensions.worktreeconfig)
-                echo "local config key '$name' can run a command or redirect the fetch"
+            remote.origin.url|remote.origin.fetch|branch.*.remote|branch.*.merge)
+                ;;
+            core.repositoryformatversion|core.filemode|core.logallrefupdates|\
+            core.ignorecase|core.precomposeunicode|core.symlinks|user.name|user.email)
+                ;;
+            core.bare)
+                while IFS= read -r val; do
+                    if [ "$val" != false ]; then
+                        echo "local config core.bare is not false"
+                        return 1
+                    fi
+                done < <(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --type=bool --get-all core.bare 2>/dev/null || echo bad)
+                ;;
+            extensions.objectformat)
+                while IFS= read -r val; do
+                    case "${val,,}" in
+                        sha1|sha256) ;;
+                        *) echo "local config extensions.objectformat '$val' is not sha1 or sha256"; return 1 ;;
+                    esac
+                done < <(git "${GIT_PIN_FLAGS[@]}" -C "$repo" config --local --get-all extensions.objectformat 2>/dev/null || echo bad)
+                ;;
+            *)
+                echo "local config key '$name' is not on the allow list"
                 return 1
                 ;;
         esac
