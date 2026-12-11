@@ -131,6 +131,14 @@ def _run(tool, flag, provision=False, skip_deps=False):
 # skipped (`_archived` holds retired tools), and so is a symlink to a directory
 # that is already offered (`lernclaude` -> `studyclaude`). `cli-tools-kit` is the
 # library itself and carries a demo tool, so it is skipped too.
+#
+# The root is a synced folder, so a directory in it is not trusted just because
+# it is there. Each one is offered like a listed repo (`listed=True`): the kit
+# runs its `--advertise` only when the user has installed from it already (an
+# installed shortcut or alias, or an earlier pick), and shows it as an
+# "available" row otherwise. Picking that row is the consent; nothing is cloned.
+# A kit without that rule (no `config_refusal`) would run every directory, so
+# the directories are not offered at all then.
 
 _NOT_TOOLS = {"cli-tools-kit"}
 
@@ -139,7 +147,7 @@ _expand_org_sources = ks.expand_org_sources
 
 def _expand_with_local(sources, *, root=None, **kwargs):
     expanded = _expand_org_sources(sources, root=root, **kwargs)
-    if root is None:
+    if root is None or not hasattr(ks, "config_refusal"):
         return expanded
     base = os.path.realpath(os.path.expanduser(str(root)))
     known = {s.name for s in expanded}
@@ -157,13 +165,16 @@ def _expand_with_local(sources, *, root=None, **kwargs):
         if real in seen:
             continue
         seen.add(real)
-        expanded.append(ks.Source(name=name, path=real))
+        expanded.append(ks.Source(name=name, path=real, listed=True,
+                                  description="a checkout under the root"))
     return expanded
 
 
 ks.expand_org_sources = _expand_with_local
 
 
+# The kit sends a row of a listed repo that is not installed to its own pick step
+# before it calls install_tool, so assigning the function here is safe.
 gi.install_tool = lambda tool, skip_deps=False: _run(
     tool, "--install", provision=not skip_deps, skip_deps=skip_deps)
 gi.remove_tool = lambda tool: _run(tool, "--remove")
