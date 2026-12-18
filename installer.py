@@ -49,7 +49,7 @@ and fauopencode (from fau-agents) scan when they stage a session's skills; the
 isolated fauclaude config never sees `~/.claude/skills`, so this is how a
 tool's skill reaches a fauclaude session.
 
-A repo that stands for a Claude Code plugin (clawd) is offered
+A repo that stands for a Claude Code plugin is offered
 twice: for `~/.claude`, and as `<name> (fauclaude)` for fauclaude's own config
 directory, `~/.claude-fau` or `$CLAUDE_FAU_CONFIG_DIR`. That needs cli-tools-kit
 1.5.0; an older kit offers the plain row only.
@@ -110,7 +110,7 @@ def _run(tool, flag, provision=False, skip_deps=False):
         env["TOOLS_INSTALLER_SKIP_DEPS"] = "1"
     try:
         py = _tool_python(tool.script_path, provision)
-        # A launch arg such as studon-client's --gui wins over --install and opens
+        # A launch arg such as a tool's --gui wins over --install and opens
         # the window instead, with exit code 0. A kit with lifecycle_args keeps
         # launch args off lifecycle flags; an older kit keeps the old behaviour.
         lifecycle_args = getattr(gi, "lifecycle_args", lambda t: list(t.args))
@@ -128,8 +128,8 @@ def _run(tool, flag, provision=False, skip_deps=False):
 # that listing fails. A repo that has no remote yet, or no `cli-tool-kit` topic,
 # would never show up. So every directory under the root is offered as well; the
 # walker drops the ones that hold no tool. Names that start with "_" or "." are
-# skipped (`_archived` holds retired tools), and so is every symlink (`lernclaude`
-# -> `studyclaude`, or one that points out of the root). A name that differs
+# skipped (`_archived` holds retired tools), and so is every symlink (an old name
+# kept for a renamed tool, or one that points out of the root). A name that differs
 # from a listed repo's only by case is not offered either. `cli-tools-kit` is the
 # library itself and carries a demo tool, so it is skipped too.
 #
