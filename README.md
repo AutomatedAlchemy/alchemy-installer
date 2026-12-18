@@ -3,21 +3,7 @@
 One installer for the command-line learning tools of AutomatedAlchemy. It
 fetches each tool, installs it into its own virtualenv, and registers its Claude
 Code skill. This repo holds the installer only; every tool lives in its own repo.
-
-The tools it offers:
-
-- **bloggen** turns a screenshot, images, a PDF or text into a self-contained
-  HTML blogpost.
-- **manim-kit** scaffolds, renders and opens Manim Community math animations.
-- **studyclaude** starts a Claude Code session that runs the exam-prep loop a
-  study folder defines.
-- **fau-agents** brings `fauclaude` and `fauopencode`: Claude Code and OpenCode
-  on the free NHR@FAU LLM gateway, with skills loaded for that session only.
-  They need an NHR@FAU key.
-- **clawd** and **clawd-matsci** are a mod for Claude Code: Clawd, the creature
-  from the Claude Code banner, runs around in a strip above the prompt; in
-  clawd-matsci it is the MatSci octopus. Install one of the two. Each is offered
-  for Claude Code and, as the row marked `(fauclaude)`, for fauclaude.
+The installer screen shows which tools are on offer.
 
 ## Install
 
@@ -67,22 +53,20 @@ Set up the AutomatedAlchemy learning tools on this machine. Steps:
    git clone https://github.com/AutomatedAlchemy/alchemy-installer.git; powershell -ExecutionPolicy Bypass -File alchemy-installer\setup.ps1 -Root "$PWD\alchemy-tools" --list
    It lists the tools; the installer clones the tool repos into alchemy-tools itself while doing so. If a clone asks for credentials, hand the prompt to me. A repo that is skipped means its tools are missing from the list, which is fine.
 2. Ask me with AskUserQuestion (multi-select, all ticked by default) which tools from the list I want. Then ask (single-select) where their Claude skills go: "claude" (this Claude Code), "fauclaude" (the fauclaude and fauopencode sessions on the NHR@FAU gateway), both, or none.
-   Leave the clawd rows out of that list and ask about them on their own (single-select): clawd, clawd-matsci or neither. Its name goes into the aliases as it is for this Claude Code, with `-fauclaude` appended for fauclaude (for example `clawd-matsci-fauclaude`).
+   A tool listed twice, once plain and once with `(fauclaude)` after its name, is a Claude Code plugin: offer it as one tool. If I pick it, its name goes into the aliases as it is for this Claude Code, and with `-fauclaude` appended for fauclaude (for example `<name>-fauclaude`).
 3. Run, with the chosen aliases. This takes several minutes, because every tool with dependencies gets its own venv and pip installs them into it. Run it in the background and do not pipe it through tail or head, so the output stays readable while it runs:
    ./alchemy-tools/.installer-venv/bin/python3 alchemy-installer/installer.py --root "$PWD/alchemy-tools" --apply <aliases> --skill-target <claude, fauclaude, claude,fauclaude or none>
    (on Windows the interpreter is alchemy-tools\.installer-venv\Scripts\python.exe)
    The installer exits 0 even when a tool fails. Read its last line ("Done: N installed, M skills written, K errors") and show me every FAILED tool with its message before going on.
-4. If manim-kit was installed, run `manim-kit doctor` and show me the apt line it prints if anything is missing.
-   Finish with one line per installed tool saying what it is for.
+4. Finish with one line per installed tool saying what it is for.
 ```
 
 ## Use
 
-Each tool explains itself with `-h`, for example:
+Each tool explains itself with `-h`:
 
 ```
-bloggen -h
-manim-kit -h
+<tool> -h
 ```
 
 Tools with a Claude Code skill can also be run for you from a `claude` session.
