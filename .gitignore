@@ -2,35 +2,10 @@
 .claude/
 CLAUDE.md
 
-# --- Nested repositories (each has its own history + remote; never absorb) ---
-cli-tools-kit/
-studon-client/
-bloggen/
-fau-courses/
-manim-kit/
-FAU-Studium-References/
-LatexLabworksTemplate/
-
-quizhub-client/
-belegungen-watcher/
-studyclaude/
-openstudy/
-modulplan/
-fau-agents/
-clawd/
-simrun/
-atoms-kit/
-meso-kit/
-simfilm/
-host-banner/
-em-kit/
-
-# --- Not-yet-versioned projects and leftovers (decide per project, not here) ---
-lecture-recorder/
-_archived/
-screenshot-blogpost/
-cip_tools/
-ssh_help/
+# --- Every top-level folder is a tool repo with its own history, or a leftover ---
+# This repo tracks the installer files at the top and assets/ only.
+/*/
+!/assets/
 
 # --- The local override of installer.toml: one host's paths, never shipped ---
 installer.local.toml
