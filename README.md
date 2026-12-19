@@ -80,3 +80,24 @@ alchemy-installer/setup.sh
 pulls the installer, and `installer.py --refresh` pulls every cloned tool repo
 before the screen opens. `installer.py --update-all` rewrites every installed
 command and skill.
+
+### After a repo was renamed
+
+In December 2026 the repo `study` became `openstudy`, named like its command.
+`git pull` follows GitHub's redirect, so a checkout under the old folder name
+keeps updating, but the screen then lists the tool twice: the repo under its
+new name, and the old folder as a local tool. Move the checkout to the new
+folder name and leave a link under the old one, so paths written before keep
+working; the installer does not offer a link as a tool. In the folder that holds
+the tools:
+
+```bash
+mv study openstudy && ln -s openstudy study
+```
+
+```bash
+git -C openstudy remote set-url origin https://github.com/AutomatedAlchemy/openstudy.git
+```
+
+The second step is only for the tool's own tests, which check that the repo is
+named after the tool.
