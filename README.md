@@ -83,7 +83,7 @@ command and skill.
 
 ### After a repo was renamed
 
-In December 2026 the repo `study` became `openstudy`, named like its command.
+In December 2026 the repo `studon-client` became `studon-kit`, named like its tool.
 `git pull` follows GitHub's redirect, so a checkout under the old folder name
 keeps updating, but the screen then lists the tool twice: the repo under its
 new name, and the old folder as a local tool. Move the checkout to the new
@@ -92,11 +92,11 @@ working; the installer does not offer a link as a tool. In the folder that holds
 the tools:
 
 ```bash
-mv study openstudy && ln -s openstudy study
+mv studon-client studon-kit && ln -s studon-kit studon-client
 ```
 
 ```bash
-git -C openstudy remote set-url origin https://github.com/AutomatedAlchemy/openstudy.git
+git -C studon-kit remote set-url origin https://github.com/Probst1nator/studon-kit.git
 ```
 
 The second step is only for the tool's own tests, which check that the repo is
