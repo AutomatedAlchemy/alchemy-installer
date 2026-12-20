@@ -83,20 +83,20 @@ command and skill.
 
 ### After a repo was renamed
 
-In December 2026 the repo `studon-client` became `studon-kit`, named like its tool.
-`git pull` follows GitHub's redirect, so a checkout under the old folder name
-keeps updating, but the screen then lists the tool twice: the repo under its
-new name, and the old folder as a local tool. Move the checkout to the new
-folder name and leave a link under the old one, so paths written before keep
-working; the installer does not offer a link as a tool. In the folder that holds
-the tools:
+When a tool repo is renamed on GitHub, `git pull` follows the redirect, so a
+checkout under the old folder name keeps updating, but the screen then lists
+the tool twice: the repo under its new name, and the old folder as a local
+tool. Move the checkout to the new folder name and leave a link under the old
+one, so paths written before keep working; the installer does not offer a link
+as a tool. In the folder that holds the tools, with `OLD` and `NEW` the two
+repo names:
 
 ```bash
-mv studon-client studon-kit && ln -s studon-kit studon-client
+test -e NEW && echo "NEW exists: remove that clone first" || { mv OLD NEW && ln -s NEW OLD; }
 ```
 
 ```bash
-git -C studon-kit remote set-url origin https://github.com/Probst1nator/studon-kit.git
+git -C NEW remote set-url origin https://github.com/OWNER/NEW.git
 ```
 
 The second step is only for the tool's own tests, which check that the repo is
